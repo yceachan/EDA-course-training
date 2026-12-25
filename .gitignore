@@ -1,2 +1,4 @@
-course-report/
-build/
+# Local course sources, personal reports and generated lab artifacts
+/materials/
+/course-report/
+/build/

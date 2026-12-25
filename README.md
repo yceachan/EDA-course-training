@@ -1,10 +1,10 @@
 # EDA 技术 · 数字 IC 前端实验
 
-在 Fedora 上完成十个从 RTL 设计、行为仿真到逻辑综合的实验。前三题用 Vivado 观察 Zynq-7000 的硬件资源，后七题用 Yosys 和 ABC 将 RTL 映射到标准单元。每题都要用波形解释功能，再用综合网表和资源报告解释实现代价。
+## BG
 
-**当前进度**　已整理任务书、板卡约束和公共脚本。各题 RTL、测试平台与结果待完成。课程验收止于逻辑综合，彩带可选上板。实验范围不含 ICC2、布局布线和工艺签核。
+《SWJTU-EDA技术》这门课程，提出了一些综合锻炼微电子学生数字前端EDA工程能力的实验练习，本项目根据原课程中提到的各项实验要求，整理为适用在Fedora Host 上的Vivado、yosys、icarus等对个人开发者许可友好或开源免费的工具链的任务书，并完成实现和做开源技术分享。
 
-## 实验索引
+## Trails
 
 | 编号 | 任务书 | 综合顶层 | 重点 |
 | --- | --- | --- | --- |
@@ -13,21 +13,25 @@
 | 03 | [米联客 ADV7611 输入输出](docs/03-adv7611.md) | MZ702P 工程 wrapper | I²C 配置、视频模型与跨时钟接口 |
 | 04 | [分秒定时器](docs/04-timer.md) | `TIMER` | 进位与终值判定 |
 | 05 | [连续四点序列检测](docs/05-sequence.md) | `SEQ_DETECTOR` | 有效采样、回绕和重叠窗口 |
-| 06 | [同步 FIFO](docs/06-fifo.md) | `sync_fifo` | 并发读写、队列边界与存储映射 |
+| 06 | [同步 FIFO](docs/06-fifo.md) | `FIFO` | 并发读写、队列边界与存储映射 |
 | 07 | [APB 定时中断](docs/07-apb.md) | `APB_BUS` | 总线访问、寄存器与中断优先级 |
-| 08 | [I²C 寄存器从机](docs/08-i2c.md) | `i2c_slave` | 开漏总线、应答及协议覆盖 |
-| 09 | [两级流水 CPU](docs/09-cpu.md) | `TWO_STAGE_CPU` | 逐拍记分板、访存和写回 |
+| 08 | [I²C 寄存器从机](docs/08-i2c.md) | `i2c_slave` | 原工程用例、故障注入与覆盖率 |
+| 09 | [两级流水 CPU](docs/09-cpu.md) | `TWO_STAGE_CPU` | 课程参考模型、运算回写和 READ 回访 |
 | 10 | [串行 MAC16](docs/10-mac16.md) | `mac16` | 吞吐、位宽和单元面积 |
 
-## 目录约定
+在 Fedora 上完成十个从 RTL 设计、行为仿真到逻辑综合的实验。前三题用 Vivado 观察 Zynq-7000 的硬件资源，后七题用 Yosys 和 ABC 将 RTL 映射到标准单元。每题都要用波形解释功能，再用综合网表和资源报告解释实现代价。
+
+[实验进度](todo.md)记录每题的实现与验证状态。[数字前端实验工作流](docs/frontend.md)说明 04～07 的验证平台和综合脚本要求，以及 08～09 的覆盖率流程。课程范围止于逻辑综合，彩带可选上板，ADV7611 工程保留上板待办。
+
+## Layout
 
 每题使用相同编号，例如 `lab04`。创建实验时按需建立以下目录。
 
 ```text
-docs/                     每题一份任务书
+docs/                     十份任务书及公共流程
 codebase/lab04/
   rtl/                    可综合 Verilog 源文件，扩展名 .v
-  tb/                     自检平台 tb.sv，顶层 tb
+  tb/                     验证顶层、激励、监视器和用例，按题目组织
   vivado/                 FPGA 题的工程重建 Tcl 和 IP 配置
 constraints/              像素时钟与分板卡 XDC
 scripts/                  公共仿真准备和综合入口
@@ -35,21 +39,19 @@ build/lab04/              本地日志、波形、网表及工程产物，Git �
 course-report/            个人课程报告和素材，Git 忽略
 ```
 
-提交可重建工程的源文件。课程压缩包、厂商 RTL、第三方 IP 和标准单元库由使用者在本地准备，放在 `build/` 或仓库外。
+提交可重建工程的源文件。课程压缩包、厂商 RTL、第三方 IP 和标准单元库由使用者在本地准备，原件放在 `materials/` 或仓库外，工作副本放在 `build/`。
 
-## Fedora 工具链与运行
+## Toolchains
 
-本机基线为 Vivado 2026.1（含 XSim 和 Zynq-7000 器件支持）、Icarus Verilog 13、GTKWave、Yosys 0.67+post 及其 ABC。脚本另用 Bash、Python 3、curl 和 sha256sum。以下命令从仓库根运行，先按任务书补齐对应源码。
+本机基线为 Vivado 2026.1（含 XSim 和 Zynq-7000 器件支持）、Icarus Verilog 13、GTKWave、Verilator 5.046、Yosys 0.67+post 及其 ABC。脚本另用 Bash、Python 3、curl 和 sha256sum。以下命令从仓库根运行，先按任务书补齐对应源码。
 
 ### RTL 自检
 
-普通 RTL 题使用 Icarus。测试平台将波形写入运行目录的 `wave.vcd`，失配时用 `$fatal` 报告时间、输入、期望值与实际值，全部通过后打印通过数。
+下例适用于 01 和 02 的独立模块，仿真顶层为 `tb`。04～07 以 `sim` 为顶层，08～09 沿用配套工程入口。每题按实际依赖列出验证源和包含目录，避免把参考模型编入综合。
 
 ```bash
-lab=lab04
-mkdir -p "build/$lab"
-iverilog -g2012 -Wall -s tb -o "build/$lab/sim" codebase/"$lab"/rtl/*.v codebase/"$lab"/tb/*.sv
-(cd "build/$lab" && vvp ./sim > sim.log)
+lab=lab01
+bash scripts/sim.sh "$lab"
 gtkwave "build/$lab/wave.vcd"
 ```
 
@@ -75,12 +77,16 @@ bash scripts/fetch-lib.sh
 bash scripts/asic.sh lab04 TIMER
 ```
 
-[综合脚本](scripts/asic.sh) 读取该题全部 RTL，展开层次，用 `dfflibmap` 映射触发器、`abc` 映射组合逻辑，再检查网表并统计面积。查看 `build/lab04/synth.log` 和 `mapped.v`。各题保持同一库和映射流程，用于比较实现代价。MAC16 原题的 55 nm 多工艺角指标不纳入本项目验收。
+[综合脚本](scripts/asic.sh) 读取对应 rtl 目录的 .v 文件，展开层次，用 `dfflibmap` 映射触发器、`abc` 映射组合逻辑，再检查网表并统计面积。查看 `build/lab04/synth.log` 和 `mapped.v`。带独立头文件或课程子工程的题目需按实际源清单设置搜索路径。时序预算和工具支持范围见[约束到网表](docs/frontend.md#约束到网表)。MAC16 原题的 55 nm 多工艺角指标不纳入本项目验收。
 
-## 实验记录
+## Standard
 
-每题保留可复现的运行命令、测试结果、一段关键波形及综合报告。选取任务书中的一个边界用例，标出改变状态的时钟沿，解释对应的硬件结构。FPGA 题记录器件、时钟和资源，标准单元题记录库版本、单元分布和面积。涉及外部模型或上板时，分别标明仿真与实测范围。
+每题保留可复现的运行命令、原理图、测试结果、时序波形及综合报告，辅以解释对应的硬件设计。FPGA 题记录器件、时钟和资源，标准单元题记录库版本、单元分布和面积。涉及外部模型或上板时，分别标明仿真与实测范围。
 
-## 许可
+## Academic
+
+鼓励使用AI技术辅助学习和处理工程难题，但切盼以锻炼自身理论技术与工程素养为首要目的。
+
+## Licsence
 
 仓库原创代码和文档采用 [MIT License](LICENSE)。课程资料、厂商工具、IP 和外部单元库遵循各自的许可。
