@@ -77,7 +77,7 @@ module tb #(parameter COMMIT_DELAY = 11);
         for (i = 0; i < 6; i++) begin
             if (i == 3 && scenario >= 2) begin
                 if (scenario == 4) begin
-                    // Allow group 3 overflow to commit (5 cycles) so carry=1 is observed before switch.
+                    // At the 11-cycle latency, group 3 is still in flight after this gap.
                     repeat (5) tick(0, -1);
                     if (COMMIT_DELAY <= 5 && carry !== 1'b1)
                         $fatal(1, "Simulation Failed: expected carry=1 before switch");
@@ -127,7 +127,7 @@ module tb #(parameter COMMIT_DELAY = 11);
 
         for (integer s = 0; s < 4; s++) run(s);
 
-        // Case 4: verify old overflow sets carry=1, then mode switch clears it.
+        // Case 4: switch after a five-cycle gap and accept the new MSB immediately.
         // Case 5: back-to-back switch right after overflow; late commit must not pollute new carry.
         a[2] = 16'hffff; b[2] = 16'hffff;
         a[3] = 16'h8001; b[3] = 1;

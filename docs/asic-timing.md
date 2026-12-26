@@ -1,7 +1,7 @@
 ---
 
 > [!NOTE]
-> **工艺快照说明**：本文以早期教学实验使用的 Nangate45（45 nm）与 SKY130（130 nm + GPIOv2）实测报告为例剖析 STA 原理，文中的具体延迟数值与库表对应这两个快照库；当前仓库主流程已统一迁移至 ICsprout55 55 nm，见 [README](../README.md#toolchains) 与 [001/todo.md](../.issues/open/001-feat-course-labs/todo.md)。
+> **工艺快照说明**：本文以早期教学实验使用的 Nangate45（45 nm）与 SKY130（130 nm + GPIOv2）实测报告为例剖析 STA 原理，文中的具体延迟数值与库表对应这两个快照库；当前仓库主流程已统一迁移至 ICsprout55 55 nm，见 [README](../README.md#toolchains) 与 [001/todo.md](../.issues/closed/001-feat-course-labs/todo.md)。
 title: 从 FPGA 到 ASIC 的静态时序分析
 tags: [ASIC, FPGA, 逻辑综合, Liberty, STA]
 note_types: Cognition

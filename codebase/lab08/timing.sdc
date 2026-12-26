@@ -9,6 +9,7 @@ set_input_delay -clock clk -min 0 [get_ports {scl SDA rst_n}]
 set_output_delay -clock clk -max 12 [get_ports SDA]
 set_output_delay -clock clk -min 0 [get_ports SDA]
 set_load 20 [get_ports SDA]
-# i2c/syn/syn.tcl, applied to the course project's mapped top including SDA.
 set_max_fanout 32 [current_design]
-set_max_transition 1 [current_design]
+# External GPIO nets. The PAD pins also carry their own Liberty limits.
+# scripts/timing.tcl checks the original 1 ns rule on all internal nets.
+set_max_transition 8 [get_ports {clk rst_n scl SDA}]

@@ -10,6 +10,19 @@
 
 项目自检示例按 0、3、1、2 的顺序激励，待组合逻辑稳定后，与独立参考值 `4'b0001 << in` 逐项比较。用四态比较捕获 X 和 Z，输出失败时的输入和实际码字。
 
+从仓库根目录进入已加载 Vivado 环境的 Bash，复用同一套自检在 XSim 中检查四个码字。
+
+```bash
+mkdir -p build/lab01/xsim
+(
+    cd build/lab01/xsim
+    xvlog -sv ../../../codebase/lab01/rtl/decoder2_4.v ../../../codebase/lab01/tb/tb.sv
+    xelab tb -s decoder_test
+    xsim decoder_test -runall | tee decoder.log
+    grep -q '^PASS 4 codes' decoder.log
+)
+```
+
 ## 综合验收
 
 在 Vivado 中区分 Design Sources、Simulation Sources 与 Constraints，确认工程顶层和目标器件。对照原流程的 XDC，逐项说明输入开关和输出 LED 在原板的绑定。移植时按实际封装和端口重新核对，保留源清单和关键 Messages。

@@ -20,12 +20,14 @@ bash scripts/sim.sh lab10
 
 cd build/lab10
 yosys -ql schematic.log -p 'read_verilog ../../codebase/lab10/rtl/mac16.v; hierarchy -top mac16; proc; opt; show -format svg -prefix rtl'
+# ABC uses the TT library. Buffer input loads and size for 260 ps of combinational
+# delay to leave room for register delays, uncertainty and SS slowdown.
 yosys -l synth.log -p "
     read_verilog -sv ../../codebase/lab10/rtl/mac16.v
     hierarchy -check -top $DESIGN
     synth -flatten -top $DESIGN -noabc
     dfflibmap -liberty $CORE_LIB
-    abc -D 450 -liberty $CORE_LIB -script +strash;ifraig;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-D,450;&put;buffer;upsize,-D,450;dnsize,-D,450;stime
+    abc -D 450 -liberty $CORE_LIB -script +strash;ifraig;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-D,450;&put;buffer,-p,-S,30;upsize,-D,260;stime
     clean
     read_liberty -lib $CORE_LIB
     check -mapped -assert

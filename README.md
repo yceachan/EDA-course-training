@@ -6,7 +6,7 @@
 
 ## Trails
 
-十个实验按工具链与训练目标分为四组，整体范围止于逻辑综合与综合后 STA（彩带可选上板，ADV7611 保留上板待办）。实时状态与验收指标唯一维护于 [001-feat-course-labs/todo.md](.issues/open/001-feat-course-labs/todo.md)。
+十个实验按工具链与训练目标分为四组，整体范围止于逻辑综合与综合后 STA（彩带可选上板，ADV7611 保留上板待办）。十题验收记录见 [001-feat-course-labs/todo.md](.issues/closed/001-feat-course-labs/todo.md)。
 
 | 编号 | 组别 | 任务书 | 顶层 | 重点 |
 | :---: | --- | --- | --- | --- |
@@ -26,7 +26,7 @@
 - [数字前端实验工作流](docs/frontend-workflow.md) — 04～07 验证平台、标准单元映射、覆盖率与 OpenSTA 流程
 - [串行 MAC16 赛题工程难度与 55 nm 高频收敛分析](docs/serial-MAC16-Analysis.md) — 1 GHz 时序、300 µW 功耗、工艺与工具边界深度研究
 - [从 FPGA 到 ASIC 的静态时序分析](docs/asic-timing.md) — 工艺库、负载电容、开漏引脚与时序收敛原理
-- [实验进度与工作单（Issue 001）](.issues/open/001-feat-course-labs/todo.md) — 唯一活状态板与 [Feature Request](.issues/open/001-feat-course-labs/issue.md)
+- [十题验收记录（Issue 001）](.issues/closed/001-feat-course-labs/todo.md) — [目标与关单条件](.issues/closed/001-feat-course-labs/issue.md)
 
 ## Core Course · lab10-serial-MAC16
 
@@ -35,18 +35,8 @@
   - **55 nm SS 角逐拍 1 GHz**：1.08 V / 125 °C 下扣除时钟不确定度与触发器开销后，单拍净组合预算仅约 625 ps（约 4～6 级门），不能用多周期例外绕过，必须在架构上利用 16 拍输入窗拆解乘加并解耦高扇出控制逻辑；
   - **吞吐差与切换冲突**：16 拍进、24 拍出，需用同步 FIFO 吸收峰值排队，并处理 `mode` 切换“清空状态”与“六组全收齐”之间的规格冲突；
   - **300 µW 功耗墙**：1 GHz 下单拍能耗上限仅 0.3 pJ，时序单元与时钟翻转本身即占大头（本阶段放宽 300 µW 硬门限，实测留档，聚焦 1 GHz 三角收敛）。
-- **本项目在逻辑综合尺度的实现指标**（开源 [ICsprout55 v2](https://github.com/openecos-projects/icsprout55-pdk/releases/tag/v2-2026.10.28) 55 nm + Yosys/ABC + OpenSTA 3.2.0，单周期 1.0 ns 无时序例外，不含后端 PR/LVS/SPEF）：
 
-| 维度 | 当前基线实测（9T LVT，4 位半字节流水） | 说明与演进对照 |
-| --- | --- | --- |
-| **功能与门级回归** | RTL **6/6 PASS** · 零延迟 GLS **6/6 PASS** | 纯黑盒 `tb.sv`，覆盖原题 3 组合 + 溢出/背靠背切换 |
-| **TT 1.20 V 25 °C** | Setup **+0.212 ns** · Hold **+0.067 ns** | 全项 MET（Recovery +0.645 / Removal +0.025 ns） |
-| **FF 1.32 V −40 °C** | Setup **+0.457 ns** · Hold **+0.032 ns** | 全项 MET（Recovery +0.684 / Removal +0.005 ns） |
-| **SS 1.08 V 125 °C** | Setup **−0.362 ns** · Hold **+0.108 ns** | 由初版单周期 −4.645 ns → 5 拍 SVT −0.557 ns 收敛至此，待解耦前端控制扇出 |
-| **单元面积** | **6,526.44 µm²**（含复位树缓冲） | 低于原题 90 × 90 µm（8,100 µm²）版图上限参考 |
-| **门级 VCD 功耗** | ~3.91 mW（TT, 1 GHz, 完整 6 组窗口） | 独立 ICG 对照降至 1.64 mW，多周期原型 618 µW（本阶段仅留档不卡门限） |
-
-详细规格与原题条款见 [10-mac16.md](docs/courses/10-mac16.md)，PPA 物理量级与架构演进拆解见 [serial-MAC16-Analysis.md](docs/serial-MAC16-Analysis.md)。
+[RTL](codebase/lab10/rtl/mac16.v) 将交叉部分积寄存后送入在线乘法器，后端逐拍处理 4 位，收齐后第 11 拍提交。见[切换语义、测试场景与复现方法](docs/courses/10-mac16.md)、[关键路径分析](docs/serial-MAC16-Analysis.md#32-控制与数据路径解耦)和[三角验收记录](.issues/closed/001-feat-course-labs/todo.md#lab10-签核记录)。
 
 ```bash
 bash codebase/lab10/run.sh

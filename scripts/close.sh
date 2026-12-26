@@ -9,7 +9,7 @@ analyze() {
     local net=$1 corner=$2 report=$3 core=${CORE_LIB%_tt.lib}_$2.lib io=""
     if [[ -n $IO_LIB ]]; then io=${IO_LIB%_tt.lib}_$corner.lib; fi
     echo "$net $corner $core $io"
-    CORE_LIB="$core" IO_LIB="$io" NETLIST="$net.v" "$sta" -no_init -exit ../../scripts/timing.tcl >"$report" 2>&1 || {
+    CORNER="$corner" CORE_LIB="$core" IO_LIB="$io" NETLIST="$net.v" "$sta" -no_init -exit ../../scripts/timing.tcl >"$report" 2>&1 || {
         tail -20 "$report" >&2; exit 1;
     }
     if grep -E '^(Error|Warning)(:| )' "$report"; then exit 1; fi

@@ -63,9 +63,15 @@ if stage == 'tree':
                 sinks[pin[0]].append(pin)
     inputs = {b: name for name, port in module['ports'].items()
               if port['direction'] == 'input' for b in port['bits']}
+    # MAC16 uses ABC for combinational fanout. Distribute reset and register Q loads here.
+    if top == 'mac16':
+        reg_outputs = {c['connections']['Q'][0] for c in cells.values()
+                       if c['type'].startswith('DFF')}
     for bit, pins in sinks.items():
         name = inputs.get(bit)
-        if name in ('clk', 'CLK') or (top == 'mac16' and name != 'rst_n'):
+        if name in ('clk', 'CLK'):
+            continue
+        if top == 'mac16' and name != 'rst_n' and bit not in reg_outputs:
             continue
         src = bit
         if name and len(pins) > 1:
