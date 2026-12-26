@@ -1,6 +1,6 @@
 # 05 · 连续四点序列检测
 
-> 依据《2、sequence_detector_design.pdf》第 3～5 页、图 0.4.1～0.4.2 和《timer等参考.docx》第二题。按[参考实现与独立比对](frontend.md#参考实现与独立比对)交付 `SEQ_DETECTOR.v`、验证平台和综合脚本。
+> 依据《2、sequence_detector_design.pdf》第 3～5 页、图 0.4.1～0.4.2 和《timer等参考.docx》第二题。按[参考实现与独立比对](../frontend-workflow.md#参考实现与独立比对)交付 `SEQ_DETECTOR.v`、验证平台和综合脚本。
 
 ## 有效样本与观察窗口
 
@@ -20,4 +20,4 @@
 
 运行 `bash scripts/rtl.sh lab05`。查看 `build/lab05/` 内三份日志。原监视器在任意输出变化时立即比对，`course.log` 累计 47 次差异。两侧历史更新相差示例中的 #1 延迟。改在上升沿移位前读取后，`sampled.log` 记录 67 次比较，零差异。
 
-`spec.log` 的 20 次题面检查中有一处参考分歧。45 ns 时历史为 15、0、1，输入 2 但 IN_VALID 为零。参考侧报命中，DUT 屏蔽该拍和随后的保留模式，等到有效的 2 到达才报命中。[实现](../codebase/lab05/rtl/SEQ_DETECTOR.v)用前值、模式和饱和长度代替三份历史数据，映射后共 8 位状态。
+`spec.log` 的 20 次题面检查中有一处参考分歧。45 ns 时历史为 15、0、1，输入 2 但 IN_VALID 为零。参考侧报命中，DUT 屏蔽该拍和随后的保留模式，等到有效的 2 到达才报命中。[实现](../../codebase/lab05/rtl/SEQ_DETECTOR.v)用前值、模式和饱和长度代替三份历史数据，映射后共 8 位状态。

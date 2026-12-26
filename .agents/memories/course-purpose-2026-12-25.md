@@ -1,17 +1,18 @@
-# 课程目标与工程取舍
+# 课程目标与工程取舍（长期底线）
 
-项目从 SWJTU《EDA 技术》课程练习出发。作者希望个人开发者也能在 Fedora 上复现数字 IC 前端工程，并通过开源技术分享讲清设计取舍。AI 可以协助排查工具和实现问题，学习者仍应能从规格解释波形，再从网表解释硬件代价。见作者的 [BG](../../README.md#bg)、[Standard](../../README.md#standard) 和 [Academic](../../README.md#academic)。
+> **注意**：本记忆只记录长期不变的项目取舍底线；各题现行目标、放宽项、最新实测数据与下一步待办以当前 Issue 下的唯一进度板 [001/todo.md](../../.issues/open/001-feat-course-labs/todo.md) 为准。
 
-## 迁移依据
+## 核心定位
 
-课程沟通记录（本机 `materials/In-Practice/lab/README.md`）确认逻辑综合必做，ICC2 和下载到开发板可省。项目把逻辑综合作为共同交付边界。替换商业工具时，先问原步骤训练什么能力，再确定本机能留下的可复核证据。例如运行了若干用例并不能给出 RTL 覆盖率，综合面积也无法回答时序是否达标。各工具的职责见[公共流程](../../docs/frontend.md)。
+项目从 SWJTU《EDA 技术》课程实验出发，目标是在个人 Fedora 主机上用开源或个人友好工具链复现数字 IC 前端工程，并以开源技术笔记讲清设计取舍（见 [BG](../../README.md#bg)、[Standard](../../README.md#standard)、[Academic](../../README.md#academic)）。
 
-用户明确 04～07、10 到逻辑综合，08 只保留 20 pF 的含 IO 设计，08、09 的 STA 需在相应接口条件下迭代收敛，负裕量报告作为优化基线。接口边界与混合模式判分见[本地决定](../../.issues/open/001-feat-course-labs/issue.md#时序迭代与接续)。
+## 不可推翻的长期决定
 
-同属 HDMI 的两题有不同的硬件前提。[02](../../docs/02-color-bar.md) 能用领航者 7010 发送自生成彩带。[03](../../docs/03-adv7611.md) 依赖外部 ADV7611，保留米联客原目标做仿真和综合。缺少接收硬件影响实测，不能据此裁掉配置链路。其他容易选错的入口包括 [09 的同名 CPU](../../docs/09-cpu.md#工程版本)和 [10 的切换时刻](../../docs/10-mac16.md#切换时刻的规格冲突)。
-
-## 开源与复现
-
-公开部分保留原创实现、任务书、重建方法和分析。课程原件、从中提取的代码及个人报告按[共享约定](../../AGENTS.md#交付与接续)留在本机。换机器时先查 [README 的目录约定](../../README.md#layout) 和本机材料索引。缺少原件时列出受影响的复现步骤，保留既有技术决定。
-
-从[进度表](../../todo.md)确认下一步，按本次请求确定是否开始实现。任务书描述目标，是否完成需查对应运行证据。
+1. **上限边界**：课程沟通记录（本机 `materials/In-Practice/lab/README.md`）确认逻辑综合必做、ICC2 与上板可省，故项目整体止于逻辑综合与综合后 STA。
+2. **四组题型分工**：
+   - `01～03`：保持 Vivado FPGA 流程，不做 ASIC 改写（02 用领航者 7010 上板可选，03 用米联客 MZ702P 暂不上板）。
+   - `04～07`：按单题规格与《timer等参考.docx》合并验收，保留独立参考比对与逻辑综合（参考 RTL 选用见 [reference-rtl-2026-12-25.md](reference-rtl-2026-12-25.md)）。
+   - `08～09`：统一采用开源 55 nm ICsprout55 v2（08 唯一综合目标为 20 pF SDA 含 IO 顶层，09 使用与 Golden 配套的 `TWO_STAGE_CPU_TB.zip` 版本，详见 [09-cpu.md](../../docs/courses/09-cpu.md#工程版本)）；两题维持各自 50 MHz / 100 MHz 目标，不向 1 GHz 扩张。
+   - `10`：采用开源 55 nm ICsprout55 v2，模式切换采取 drain 语义保留在途结果以收齐六组（见 [10-mac16.md](../../docs/courses/10-mac16.md#切换时刻的规格冲突)），禁用 `set_multicycle_path`/`set_false_path`/`set_disable_timing` 等时序例外。
+3. **工具链原则**：OpenSTA 跟踪上游 master 按提交编译缓存（支持 VCD 窗口功耗），工艺库通过 `scripts/fetch-ics55.sh` 按 SHA-256 拉取；公共流程集中于 [frontend-workflow.md](../../docs/frontend-workflow.md)。
+4. **开源边界**：公开部分只保留原创代码、任务书、重建脚本与技术分析；课程原件、提取的受限代码与个人报告留在本机 `.gitignore` 目录（见 [README Layout](../../README.md#layout)）。

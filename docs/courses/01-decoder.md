@@ -16,4 +16,4 @@
 
 按 README 的 Vivado 命令做模块级综合，打开 `synth.dcp` 的 Schematic，追踪 `out[2]` 对应的布尔条件。列出 LUT、触发器和锁存器数量，解释综合器如何实现互斥输出。若出现存储单元，回到分支赋值检查遗漏。
 
-本题为无时钟组合电路，模块级综合保留四路逻辑输出，省去封装绑定。板级练习可用[领航者按键与 LED 约束](../constraints/navigator-7010/key-led.xdc)核对封装，先明确 wrapper 内 key、led 与 in、out 的映射。领航者底板的两个 PL LED 只能同时展示其中两路，功能验收以完整四位波形为准。
+本题为无时钟组合电路，模块级综合保留四路逻辑输出，省去封装绑定。板级练习可用[领航者按键与 LED 约束](../../constraints/navigator-7010/key-led.xdc)核对封装，先明确 wrapper 内 key、led 与 in、out 的映射。领航者底板的两个 PL LED 只能同时展示其中两路，功能验收以完整四位波形为准。

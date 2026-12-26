@@ -1,6 +1,6 @@
 # 数字前端实验工作流
 
-04～07 的题干见《timer等参考.docx》第一至第四题。每题交付 Verilog 设计、分模块验证平台和对应的逻辑综合脚本。08～09 从课程仿真工程出发，重点是运行用例、定位波形与分析覆盖率。10 按赛题自行编写设计与验证程序。各题的具体端口、边界行为和用例见[任务书索引](../README.md#trails)。
+04～07 将单题规格与《timer等参考.docx》各题第 3 项合并验收，保留分模块验证和逻辑综合。08～09 从课程仿真工程出发，核对覆盖、时序和门级功能。10 自行编写 `mac16` 与黑盒验证平台，核对六组结果、三角时序和综合功耗。各题端口和用例见[任务书索引](../README.md#trails)。
 
 ## 参考实现与独立比对
 
@@ -11,7 +11,7 @@
 | 04 | TIMER | TIMER_GOLDEN | FAKE_CPU 等待参考侧 time_up，MONITOR 比较两侧输出 |
 | 05 | SEQ_DETECTOR | SEQ_DETECTOR_GOLDEN | 同时送入有效位、模式及数据，按原图对齐采样 |
 | 06 | FIFO | FIFO_GOLDEN | 同拍送入读写请求，分别观察两侧标志及读数据 |
-| 07 | APB_BUS | APB_BUS_GOLDEN | 项目命名，补齐示例缺少的参考实例及监视器，见 [APB 读回](07-apb.md#读回与中断比对) |
+| 07 | APB_BUS | APB_BUS_GOLDEN | 项目命名，补齐示例缺少的参考实例及监视器，见 [APB 读回](courses/07-apb.md#读回与中断比对) |
 
 将参考 RTL 和课程验证代码提取至本机 `build/labXX/ref/`。保留原件，记录章节、模块改名及排版或编译兼容修正。保持参考逻辑和时序，只在仿真源清单中引入。综合源清单只收录自行设计的 RTL。
 
@@ -43,11 +43,18 @@ sim
 | 06 | 50 | WR_EN、RD_EN、RST_B 1.5，FIFO_IN 2 | EMPTY、FULL 2，FIFO_OUT 2.5 |
 | 07 | 50 | 总线控制及复位 1.5，PWDATA 2.5，PADDR 3 | INT_B 2，PRDATA 2.5 |
 
-04 的功能时间尺度见[定时器](04-timer.md)，07 采用[总线题面](07-apb.md)的 40 ns 和实际端口名。异步复位单独说明恢复与移除检查的处理。核对 Liberty 的时间、电容单位和可用驱动单元，再给出输入驱动、输出负载和适用条件。原脚本的 FD1、WCCOM 和线负载模型属于原库。
+04 的功能时间尺度见[定时器](courses/04-timer.md)，07 采用[总线题面](courses/07-apb.md)的 40 ns 和实际端口名。异步复位单独说明恢复与移除检查的处理。核对 Liberty 的时间、电容单位和可用驱动单元，再给出输入驱动、输出负载和适用条件。原脚本的 FD1、WCCOM 和线负载模型属于原库。
 
 1. **编码检查**。按题面和课程规范审查复位、位宽、组合赋值完整性及阻塞与非阻塞赋值。Fedora 上用 `verilator --lint-only -Wall --top-module <顶层> <RTL文件…>` 配合人工审查，记录告警处置和原 he_vcheck 规则中未覆盖的项目。
-2. **映射**。用 Yosys 检查层次和驱动，查看锁存器、存储器及算术结构，再按各题选定的标准单元库映射，交付网表、日志、单元分布与面积。对照预期结构解释消失或异常膨胀的逻辑。
-3. **约束核对**。随脚本保存 SDC 或等价的约束说明，逐项注明实际消费它的工具。当前公共脚本完成映射和面积统计，未读取 SDC。04～07 完成逻辑综合即可，保留设计预算，不做 STA。
+2. **04～07 综合**。各题入口调用 [asic.sh](../scripts/asic.sh)，在 ICsprout55 SVT TT 下用 Yosys 和 ABC 映射。OpenSTA 在映射后加载 SDC，按上表预算检查最大延迟与恢复路径。04 输出负载见 [timer.sdc](../codebase/lab04/timer.sdc)，05～07 暂按 3 fF。见各题 `synth.log`、`mapped.v` 和 `budget.rpt`。这些实验没有给定最小延迟预算。
+3. **08～10 综合与 STA**。ABC 按 `-D` 指定的延迟目标映射，再由 OpenSTA 按各题 SDC 逐角检查。
+
+| 本机实测 | 周期 ns | 单元面积 µm² | 最差建立裕量 ns |
+| --- | ---: | ---: | ---: |
+| 04 | 20 | 198.00 | +14.61583 |
+| 05 | 50 | 185.04 | +43.72292 |
+| 06 | 50 | 623.52 | +47.38015 |
+| 07 | 40 | 1580.04 | +33.84968 |
 
 ## 仿真与覆盖率
 
@@ -65,17 +72,10 @@ sim
 
 用 OpenSTA 读取与综合配套的 Liberty、映射网表和对应 SDC。核对时钟、输入输出预算、驱动和负载假设、未约束端点及复位处理。分别记录最大和最小延迟路径、裕量及违例。报告注明库角、理想时钟和缺少布线寄生参数的影响。
 
-从仓库根运行下列命令。需要本机课程包、Graphviz、OpenSTA 和已校验的 Liberty。若 `sta` 未加入 PATH，可把环境变量 `STA` 设为可执行文件路径。本次用 OpenSTA 2.0.17。
+按 [README 的工具链与运行命令](../README.md#toolchains)准备 OpenSTA、Liberty 和课程包。[提取脚本](../scripts/course-sim.py)从总包读取 08～09 配套工程。[08～09 入口](../scripts/vcs-lab.sh)与 [10 入口](../codebase/lab10/run.sh)依次执行 RTL 仿真、逻辑综合和[时序分析](../scripts/close.sh)。
 
-```bash
-bash scripts/fetch-lib.sh  # 供 09 使用，08 自动获取 SKY130 库
-for lab in lab08 lab09; do
-    bash scripts/vcs-lab.sh "$lab" && bash scripts/coverage.sh "$lab" || exit 1
-done
-```
+先分析 TT 的 `mapped.v`，再由 [buffer.py](../scripts/buffer.py)建立扇出树，根据 FF 最小延迟报告插入缓冲。固定最终网表 `closed.v`，在 `closure.log` 记录其 SHA-256。用匹配的核心与 IO 库分别生成 `sta-tt.rpt`、`sta-ss.rpt`、`sta-ff.rpt`。[分析脚本](../scripts/timing.tcl)检查建立、保持、异步复位恢复与移除，以及库或约束已定义的转换时间、电容和扇出限制。任一角缺失或违规，整体验收失败。时钟网络理想，未提取布线寄生。
 
-[提取脚本](../scripts/course-sim.py)从总包读取配套工程。[运行入口](../scripts/vcs-lab.sh)先跑四态 RTL 仿真，再映射 DUT。[时序流程](../scripts/close.sh)依次保存 `mapped.rpt`、`tree.rpt`、按需生成的 `holdN.rpt`。负裕量须定位、修改实现，并在同一 SDC 下重跑。[缓冲脚本](../scripts/buffer.py)按库选取缓冲单元，分组驱动高扇出网络。09 另在复位树分叉前增加延迟，对仍有保持违例的端点按实测缺口估算缓冲级数。新增缓冲同时延迟复位断言，必须回查恢复、移除和建立裕量。时钟保留为理想网络。级数与延迟估计针对本库和当前网表，换库须重新评估。
-
-[OpenSTA](../scripts/timing.tcl)读取各题的接口约束。08 按 [SDA 外部负载](08-i2c.md#20-pf-开漏接口)分析含 IO 的顶层，09 按 [CPU 数字核预算](09-cpu.md#本机复现与时序迭代)分析。保留异步复位检查。最终 `sta.rpt` 核对建立、保持、恢复、移除和最大转换时间。时序或转换时间仍有违例时脚本失败。用 `synth.log`、`closed.log` 比较面积，再用 Liberty 生成单元功能模型，对 `closed.v` 做零延迟门级回归，检查 `gate.log`。物理时钟树、布线和多角分析留到后端阶段。
+08 按 [SDA 外部 20 pF 负载](courses/08-i2c.md#20-pf-开漏接口)分析含 IO 的顶层，09 使用 [CPU 10 ns 预算](courses/09-cpu.md#本机复现与时序迭代)。门级仿真用 Liberty 生成的功能模型和 `closed.v`，判分见 `gate.log`。10 若测出时序违例，继续采集门级波形和[功耗证据](courses/10-mac16.md#三本机复现与综合分析)，最后返回失败。
 
 [覆盖脚本](../scripts/coverage.sh)输出位于 08 的 `course/sim/` 和 09 的 `course/`。从 `dut-coverage.txt` 获取排除测试平台、参考侧后的命中数，结合 `annotated/` 定位缺口。expr 是 Verilator 表达式计数，本次未采集独立的 FSM 覆盖率。

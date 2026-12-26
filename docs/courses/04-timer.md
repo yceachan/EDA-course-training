@@ -1,6 +1,6 @@
 # 04 · 分秒定时器
 
-> 依据《1、TIMER.pdf》第 3～4 页、图 0.4.1 和《timer等参考.docx》第一题。按[参考实现与独立比对](frontend.md#参考实现与独立比对)交付 `TIMER.v`、验证平台和综合脚本。
+> 依据《1、TIMER.pdf》第 3～4 页、图 0.4.1 和《timer等参考.docx》第一题。按[参考实现与独立比对](../frontend-workflow.md#参考实现与独立比对)交付 `TIMER.v`、验证平台和综合脚本。
 
 ## 启动与终值
 
@@ -16,21 +16,21 @@
 
 ## 本机复现
 
-在仓库根目录执行。第一条只依赖公开的 [DUT](../codebase/lab04/rtl/TIMER.v) 和 [规格测试](../codebase/lab04/tb/tb.sv)。完整流程还需 Graphviz、README 中的标准单元库和本地 `materials/In-Practice/EDA技术复习内容/timer等参考.docx`。
+在仓库根目录执行。第一条只依赖公开的 [DUT](../../codebase/lab04/rtl/TIMER.v) 和 [规格测试](../../codebase/lab04/tb/tb.sv)。完整流程还需 Graphviz、README 中的标准单元库和本地 `materials/In-Practice/EDA技术复习内容/timer等参考.docx`。
 
 ```bash
 bash scripts/sim.sh lab04
 bash codebase/lab04/run.sh
 ```
 
-[完整脚本](../codebase/lab04/run.sh)将命令和工具输出保存在 `build/lab04/run.log`。[提取脚本](../codebase/lab04/prepare.py)取第一题设计段，改名为 TIMER_GOLDEN，并让单位延迟沿用原平台的时间单位。仿真选择 sim 顶层，附加的 trace 仅观察信号。单独的 testcase 与 sim 内已有用例共用驱动，故不同时启动。
+[完整脚本](../../codebase/lab04/run.sh)将命令和工具输出保存在 `build/lab04/run.log`。[提取脚本](../../codebase/lab04/prepare.py)取第一题设计段，改名为 TIMER_GOLDEN，并让单位延迟沿用原平台的时间单位。仿真选择 sim 顶层，附加的 trace 仅观察信号。单独的 testcase 与 sim 内已有用例共用驱动，故不同时启动。
 
 | 本地证据 | 检查对象 | 本次结果 |
 | --- | --- | --- |
 | raw.log、raw.vcd | 原平台 1:02、0:00，原采样点 | 失败，两个采样点失配 |
 | aligned.log、aligned.vcd | 同一激励，延后监视器读取时间 | 复位释放期间采样 89 次，错误标志为 0 |
 | spec.log、wave.vcd | 单拍 START，按经过的拍数独立算分秒，同时检查 DUT 和参考输出 | 802 次检查通过，含最大目标 7:59 和异步复位 |
-| lint.log、timer.svg、synth.log、mapped.v | 编码检查、RTL 原理图、标准单元统计与网表 | Verilator 检查通过，映射到 65 个单元 |
+| lint.log、timer.svg | 编码检查与 RTL 展开原理图 | Verilator 检查通过 |
 
 ### 两次采样差异
 
@@ -44,6 +44,6 @@ bash codebase/lab04/run.sh
 
 ### 综合结果
 
-在 timer.svg 追踪秒等于 59 的进位条件，以及由运行状态和终值比较控制的寄存器使能。Nangate45 typical 映射得到 10 个 DFFR_X1，其中秒占 6 位、分占 3 位、运行状态占 1 位。TIME_UP 走组合路径。库面积合计 112.784，时序单元占 47.17%。
+在 timer.svg 追踪秒等于 59 的进位条件，以及由运行状态和终值比较控制的寄存器使能。ICsprout55 SVT 映射得到 10 个 DFFRNQX1_9TSVT，秒占 6 位，分占 3 位，运行状态占 1 位。TIME_UP 走组合路径。
 
-[时序预算](../codebase/lab04/timer.sdc)记录参考脚本的 20 ns 周期及 I/O 延迟。负载数值按本地库的 fF 单位作练习假设。原库的 FD1 驱动、线负载和异步复位恢复移除检查尚未建模。此次映射未加载 SDC，未执行 STA。
+[时序预算](../../codebase/lab04/timer.sdc)沿用参考脚本的 20 ns 周期及 I/O 延迟，将输出负载从 fF 换算为 pF。综合后用 OpenSTA 读取该预算，见[映射与最大延迟结果](../frontend-workflow.md#约束到网表)。

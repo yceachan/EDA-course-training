@@ -2,9 +2,59 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p build/lab10
+
+source scripts/sta.sh
+
+if [[ -z ${CORE_LIB:-} && ! -f build/ics55/lvt_tt.lib ]]; then
+    bash scripts/fetch-ics55.sh
+fi
+export LAB=lab10 DESIGN=mac16 IO_LIB=""
+CORE_LIB=$(realpath -e "${CORE_LIB:-build/ics55/lvt_tt.lib}")
+export CORE_LIB
+
 exec > >(tee build/lab10/run.log) 2>&1
 set -x
+
 verilator --lint-only -Wall --top-module mac16 codebase/lab10/rtl/mac16.v | tee build/lab10/lint.log
 bash scripts/sim.sh lab10
-yosys -ql build/lab10/schematic.log -p 'read_verilog codebase/lab10/rtl/mac16.v; hierarchy -top mac16; proc; opt; show -format svg -prefix build/lab10/rtl'
-bash scripts/asic.sh lab10 mac16
+
+cd build/lab10
+yosys -ql schematic.log -p 'read_verilog ../../codebase/lab10/rtl/mac16.v; hierarchy -top mac16; proc; opt; show -format svg -prefix rtl'
+yosys -l synth.log -p "
+    read_verilog -sv ../../codebase/lab10/rtl/mac16.v
+    hierarchy -check -top $DESIGN
+    synth -flatten -top $DESIGN -noabc
+    dfflibmap -liberty $CORE_LIB
+    abc -D 450 -liberty $CORE_LIB -script +strash;ifraig;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-D,450;&put;buffer;upsize,-D,450;dnsize,-D,450;stime
+    clean
+    read_liberty -lib $CORE_LIB
+    check -mapped -assert
+    stat -liberty $CORE_LIB
+    clean -purge
+    splitnets
+    write_verilog -simple-lhs -noattr -noexpr -nohex -nodec mapped.v
+"
+
+status=0
+bash ../../scripts/close.sh "$sta" | tee closure.log || status=$?
+# Exit 3 denotes measured timing violations. Keep collecting functional and power evidence.
+if (( status != 0 && status != 3 )); then exit "$status"; fi
+yosys -q -p "read_liberty -ignore_miss_func $CORE_LIB; write_verilog -noattr cells.v"
+iverilog -g2012 -DGATE -s tb -o gate cells.v closed.v ../../codebase/lab10/tb/tb.sv
+vvp gate | tee gate.log
+test "$(grep -c '^Simulation Passed$' gate.log)" = 6
+
+export NETLIST=closed.v SDC=../../codebase/lab10/timing.sdc
+printf 'case\tbegin_ps\tend_ps\ttotal_uW\n' > power.tsv
+for scenario in 0 1 2; do
+    read -r _ _ BEGIN_PS END_PS < <(grep "^WINDOW $scenario " gate.log)
+    report=power-$scenario.rpt
+    BEGIN_PS=$BEGIN_PS END_PS=$END_PS "$sta" -no_init -exit ../../scripts/power.tcl >"$report" 2>&1
+    if grep -E '^(Error|Warning)(:| )' "$report"; then exit 1; fi
+    grep -Eq '^vcd +[1-9][0-9]*$' "$report"
+    grep -Eq '^unannotated +0$' "$report"
+    total=$(awk '/^Total / && $5+0>0 {printf "%.4f", $5*1e6; found=1} END {exit !found}' "$report")
+    printf '%s\t%s\t%s\t%s\n' "$scenario" "$BEGIN_PS" "$END_PS" "$total" >> power.tsv
+done
+cat power.tsv
+exit "$status"

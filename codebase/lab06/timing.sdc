@@ -1,0 +1,6 @@
+create_clock -name SYSCLK -period 50 [get_ports SYSCLK]
+set_input_delay -clock SYSCLK -max 1.5 [get_ports {WR_EN RD_EN RST_B}]
+set_input_delay -clock SYSCLK -max 2 [get_ports {FIFO_IN*}]
+set_output_delay -clock SYSCLK -max 2 [get_ports {EMPTY FULL}]
+set_output_delay -clock SYSCLK -max 2.5 [get_ports {FIFO_OUT*}]
+set_load 0.003 [all_outputs]

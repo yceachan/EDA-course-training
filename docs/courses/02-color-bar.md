@@ -19,7 +19,7 @@
 
 1. 在 Vivado 为 `xc7z010clg400-1` 建工程，加入课程 `vivado-library-master.zip` 解压后的 IP 仓库。新建 Block Design，加入 Clocking Wizard、RGB to DVI 及像素核。原板输入 100 MHz，领航者从 50 MHz 的 `sys_clk` 请求 74.25 MHz 像素时钟和 371.25 MHz 串行时钟。核对实际输出的 1:5 关系，记录实际频率和按每帧 1,237,500 拍计算的刷新率。
 2. 建立板级顶层，把 `sys_rst_n` 和时钟锁定条件接入复位逻辑，在像素域同步释放复位。在 Digilent `rgb2dvi 1.4` 关闭 Reset active high 和 Generate SerialClk，连接低有效复位、PixelClk、SerialClk、DE、HS、VS。该版 IP 的 `vid_pData` 从高到低接 **R、B、G**，核对 `src/rgb2dvi.vhd` 的通道赋值。
-3. 导出 TMDS 差分时钟及三对数据，端口名与 [系统约束](../constraints/navigator-7010/system.xdc) 和 [发送约束](../constraints/navigator-7010/hdmi-tx.xdc) 一致。只在独立像素模块综合时使用 [像素时钟约束](../constraints/lab02.xdc)。板级工程由时钟 IP 派生时钟。
+3. 导出 TMDS 差分时钟及三对数据，端口名与 [系统约束](../../constraints/navigator-7010/system.xdc) 和 [发送约束](../../constraints/navigator-7010/hdmi-tx.xdc) 一致。只在独立像素模块综合时使用 [像素时钟约束](../../constraints/lab02.xdc)。板级工程由时钟 IP 派生时钟。
 4. 执行 Validate Design，保留 BD 图和时钟参数。生成 IP 输出文件和顶层 wrapper，运行综合。核对 IP 综合结果以及顶层的时钟、LUT、FF、串化和差分输出资源。
 
 ## 验收
