@@ -83,12 +83,29 @@ bash scripts/fetch-ics55.sh
 
 ### Quick Run
 
-| 组别 | 命令 | 说明 |
-| --- | --- | --- |
-| 01～02 自检与 OOC 综合 | `bash scripts/sim.sh lab01` / `(cd build/lab01 && vivado -mode batch -source ../../scripts/fpga.tcl -tclargs decoder2_4)` | 完整视频 BD 见 `scripts/video.sh` 与 `scripts/video-sim.sh` |
-| 04～07 RTL 验证与综合 | `bash codebase/lab04/run.sh`；`for l in lab05 lab06 lab07; do bash scripts/rtl.sh "$l"; done` | Golden/DUT 双轨比对 + [asic.sh](scripts/asic.sh) |
-| 08～09 ASIC 综合与 STA | `bash scripts/vcs-lab.sh lab08 && bash scripts/coverage.sh lab08`（`lab09` 同理） | 50 MHz / 100 MHz，ICsprout55 三角 STA + 门级复验 |
-| 10 MAC16 核心流程 | `bash codebase/lab10/run.sh`（可用 `CORE_LIB=...` 切换 SVT/LVT/HVT） | 1 GHz 三角 STA、黑盒门级复验与 VCD 功耗 |
+仓库顶层提供 [justfile](justfile)（单一映射表维护于 [scripts/lab.py](scripts/lab.py)），支持按题号或别名（`decoder`、`hdmi`、`adv7611`、`timer`、`seq`、`fifo`、`apb`、`iic`/`i2c`、`cpu`、`mac`/`mac16`）调用，并支持进入 `codebase/labXX/` 目录后省略题号直接执行：
+
+```bash
+just                  # 查看分组命令菜单
+just doctor           # 检查开源工具链、OpenSTA 与 ICsprout55 PDK 状态
+just labs             # 查看全部 10 题编号、别名与时钟配置
+just run mac          # 运行 lab10 完整 1 GHz 三角签核与功耗验收（支持 just mac16 svt|lvt|hvt）
+just sta iic ss       # 查看 lab08 SS 角时序与分区 Slew 报告
+just summary          # 汇总全十题实测面积、时序与功耗看板
+
+# 在子目录内自动识别当前实验，无需携带题号：
+cd codebase/lab10 && just sim && just lint && just sta ss
+```
+
+也可直接调用底层脚本：
+
+| 组别 | `just` 入口 | 底层脚本入口 | 说明 |
+| --- | --- | --- | --- |
+| 环境准备 | `just setup` | `bash scripts/fetch-sta.sh && bash scripts/fetch-ics55.sh` | 编译 OpenSTA 并拉取 ICsprout55 55 nm |
+| 01～03 FPGA | `just run decoder` / `hdmi` / `adv7611` | `scripts/sim.sh`、`scripts/video.sh`、`scripts/video-sim.sh` | Vivado OOC/BD 综合与 XSim 链路仿真 |
+| 04～07 RTL | `just run timer` / `seq` / `fifo` / `apb` | `codebase/lab04/run.sh`、`scripts/rtl.sh` | Golden/DUT 双轨比对 + ICsprout55 综合 |
+| 08～09 ASIC | `just run iic` / `cpu` | `scripts/vcs-lab.sh` + `scripts/coverage.sh` | 50/100 MHz 三角 STA、覆盖率与门级复验 |
+| 10 MAC16 | `just run mac` / `just power` | `bash codebase/lab10/run.sh` | 1 GHz 无例外三角 STA、门级复验与 VCD 功耗 |
 
 <a id="yosys-标准单元映射"></a>
 
