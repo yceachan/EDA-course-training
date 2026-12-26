@@ -61,6 +61,21 @@ sim
 
 统计 DUT 时分离测试平台与参考模型。行、表达式、翻转覆盖率按实际工具口径报告。原流程的分支、条件、FSM 等指标逐项注明可用性，另列协议场景或指令命中数。遇到不兼容用例，保留原文件和失败日志，记录移植改动或未采集原因。以一个未命中点为例，追到激励缺口、不可达分支或工具限制，给出复跑结果或判定依据。
 
-## 08～09 · 综合后静态时序分析
+## 综合后静态时序分析
 
 用 OpenSTA 读取同一份 Liberty、映射网表和对应 SDC。核对时钟、输入输出预算、驱动和负载假设、未约束端点及复位处理。分别记录最大和最小延迟路径、裕量及违例。报告注明库角、理想时钟和缺少布线寄生参数的影响。
+
+从仓库根运行下列命令。需要本机课程包、Graphviz、OpenSTA 和已校验的 Liberty。若 `sta` 未加入 PATH，可把环境变量 `STA` 设为可执行文件路径。本次用 OpenSTA 2.0.17。
+
+```bash
+bash scripts/fetch-lib.sh
+for lab in lab08 lab09; do
+    bash scripts/vcs-lab.sh "$lab" && bash scripts/coverage.sh "$lab" || exit 1
+done
+```
+
+[提取脚本](../scripts/course-sim.py)从总包读取配套工程。[运行入口](../scripts/vcs-lab.sh)先跑四态 RTL 仿真，再映射 DUT。[时序流程](../scripts/close.sh)依次保存 `mapped.rpt`、`tree.rpt`、按需生成的 `holdN.rpt`。负裕量须定位、修改实现，并在同一 SDC 下重跑。[缓冲脚本](../scripts/buffer.py)将高扇出网络分组，在复位树分叉前延迟释放，对仍有保持违例的端点按实测缺口估算缓冲级数。新增缓冲同时延迟复位断言，必须回查恢复、移除和建立裕量。时钟保留为理想网络。级数与延迟估计针对本库和当前网表，换库须重新评估。
+
+[OpenSTA](../scripts/timing.tcl)对两题数字核均假定输入转换时间 0.1 ns、输出负载 10 fF，端口最小延迟按 0 ns。保留异步复位检查。最终 `sta.rpt` 核对建立、保持、恢复、移除和最大转换时间。时序或转换时间仍有违例时脚本失败。用 `synth.log`、`closed.log` 比较面积，再用 Liberty 生成单元功能模型，对 `closed.v` 做零延迟门级回归，检查 `gate.log`。物理时钟树、布线和多角分析留到后端阶段。
+
+[覆盖脚本](../scripts/coverage.sh)输出位于 08 的 `course/sim/` 和 09 的 `course/`。从 `dut-coverage.txt` 获取排除测试平台、参考侧后的命中数，结合 `annotated/` 定位缺口。expr 是 Verilator 表达式计数，本次未采集独立的 FSM 覆盖率。

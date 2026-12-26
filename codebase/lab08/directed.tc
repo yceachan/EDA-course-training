@@ -1,0 +1,6 @@
+for (i=0; i<3; i=i+1) begin
+    writereg(SLA, i[7:0], 16'h12a5);
+    readreg(SLA, i[7:0], DataOut);
+    $display("DIRECTED addr=%0d write=12a5 read=%h", i, DataOut);
+    check_word(DataOut, i==0 ? 16'h0000 : 16'h12a5);
+end
