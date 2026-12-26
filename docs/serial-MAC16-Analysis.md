@@ -145,9 +145,11 @@ $$
 
 采样沿将 $2aB+ab$ 和 $bA$ 分别存入 `cross_a`、`cross_b`，同时移入新位。下一拍压缩器接收两行左移两位的旧积、`cross_a` 和左移一位的 `cross_b`。首位直接写入 $ab$ 并清零进位行。这样首位选择位于压缩器之后，旧积反馈路径省去了前置清零和交叉项生成。第 49 拍若切换模式，后端接收第 3 组的末位计算结果，前端同时采入第 4 组首位。旧段标记随结果保留到提交，新段从零历史开始。
 
-后端用 10 位移位寄存器传递提交时刻。乘积和累加结果各移入 8 个半字节后，旧内容正好全部移出，省去了宽寄存器上逐拍的保持选择。ABC 处理组合逻辑的扇出，[缓冲脚本](../scripts/buffer.py)对复位和高扇出寄存器输出分级驱动。代价是更多寄存器和时钟负载，功耗与面积随[签核记录](../.issues/closed/001-feat-course-labs/todo.md#lab10-签核记录)一起核对。
+后端用 10 位移位寄存器传递提交时刻。第 1～8 拍每拍合并 4 位乘积，第 2～9 拍累加对应的 4 位。以乘积低字节为例，第 2 拍把最低 4 位暂存到该字节的高半部，第 3 拍移到低半部并接收高 4 位。此后该字节保持到提交，其余三个字节依次写入。这样，组装 32 位结果时每拍只需驱动一个字节。发送端也只逐拍移出当前字节，在剩余 16 位和 8 位时装载下一字节。
 
-在 SS 报告中，最慢路径已经转到 `step[10]` 控制 FIFO 写入。时钟到 Q 为 0.29590 ns，两层缓冲后到 0.46487 ns，写选择译码、驱动和数据选择后到 0.83385 ns。扣除 0.08 ns 不确定度和 0.06149 ns 建立时间，允许到达时间为 0.85851 ns。这条路径说明高扇出控制即便只驱动写选择，仍会消耗大部分单拍预算。
+[综合脚本](../codebase/lab10/run.sh)将共享使能映射为集成时钟门控单元。交叉项仅在输入有效时更新，末位乘积直接进入后端，反馈寄存器省去最后一次写回。门控由输入有效信号、后端节拍和发送进度决定，对所有操作数采用相同调度。ABC 处理组合逻辑扇出，[缓冲脚本](../scripts/buffer.py)对复位和高扇出寄存器输出分级驱动。
+
+未门控版本的 SS 最慢路径从 `step[10]` 到 FIFO 写入口。按字节写入并引入门控后，最慢路径从 `cross_a[15]` 经压缩逻辑到 `cpa_ps[15]`。时钟到 Q 为 0.17998 ns，数据到达时间为 0.77358 ns。扣除 0.08 ns 不确定度和 0.09352 ns 建立时间，允许到达时间为 0.82648 ns。门控使能端另按建立与保持两个方向逐个检查，见[签核记录](../.issues/closed/001-feat-course-labs/todo.md#lab10-签核记录)。
 
 ---
 
@@ -211,10 +213,9 @@ $$
 1. **第一阶段（当前课程实验收束目标）：严格 1 GHz 三角无例外收敛**
    - 工艺与约束：ICsprout55 55 nm，保留原题 1 Gbps 串行接口、0～5 拍输入间隔与 6 组黑盒判分；
    - 签核标准：同一份最终网表在 TT、SS、FF 三角通过 1.0 ns 下的建立、保持、恢复、移除与电气检查，**不使用 `set_multicycle_path`、`set_false_path` 或 `set_disable_timing`**；
-   - 功耗与面积：持续用门级 VCD 实测并记录，**本阶段放宽 300 µW 功耗硬门限**，聚焦高速微架构与控制/数据路径解耦。
-   - **跨题边界重申**：该 1 GHz 攻关仅针对 `lab10`（MAC16）；`lab08`（I²C 含 IO 顶层）与 `lab09`（两级流水 CPU）各自维持原课程 **50 MHz（20 ns）** 与 **100 MHz（10 ns）** 目标，不向 1 GHz 扩张。
-2. **第二阶段（可选进阶研究）：在 1 GHz 收敛基础上分级降功耗**
-   - 以已通过三角 1 GHz 签核的网表为基线，定量拆分触发器数量、时钟翻转与数据搬运开销，通过局部时钟门控（ICG）、数据静止/指针移位结构与多阈值单元替换，依次观察向 1 mW、600 µW 乃至 300 µW 逼近的收益与时序代价。
+   - 功耗与面积按[课程验收范围](courses/10-mac16.md#本项目验收范围)执行。使用有效拍门控、按字节组装结果和发送，保留原始输入与输出节拍，记录综合单元面积。
+2. **第二阶段（可选进阶研究）：全位宽负载下的能效**
+   - 在相同输入时序下对照不同操作数，区分时钟负载与数据翻转开销。评估进一步减少中间存储、隔离闲置操作数和使用多阈值单元对功耗与时序的共同影响。
 
 > [!note]
 > **Ref:** [第十届集创赛总决赛补充说明](https://univ.ciciec.com/h-nd-1092.html) | [集创赛官方知识产权规则](https://univ.ciciec.com/h-col-123.html) | [ICsprout55 Open Source PDK](https://github.com/openecos-projects/icsprout55-pdk) | [Synopsys Power Compiler](https://www.synopsys.com/implementation-and-signoff/rtl-synthesis-test/power-compiler.html) | [华大九天数字设计工具](https://www.empyrean.com.cn/products/eda/digital-soc.html) | [Yosys clockgate 文档](https://yosyshq.readthedocs.io/projects/yosys/en/v0.48/cmd/clockgate.html) | [OpenROAD Resizer 文档](https://openroad.readthedocs.io/en/latest/main/openroad/rsz/README.html) | [TSMC 28 nm HPC](https://pr.tsmc.com/schinese/news/1823) | [lab10 任务书与实测记录](courses/10-mac16.md)

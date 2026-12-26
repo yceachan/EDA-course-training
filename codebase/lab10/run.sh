@@ -11,6 +11,9 @@ fi
 export LAB=lab10 DESIGN=mac16 IO_LIB=""
 CORE_LIB=$(realpath -e "${CORE_LIB:-build/ics55/lvt_tt.lib}")
 export CORE_LIB
+vt=${CORE_LIB##*/}
+vt=${vt%%_*}
+icg=CKGTX4_9T${vt^^}
 
 exec > >(tee build/lab10/run.log) 2>&1
 set -x
@@ -19,13 +22,14 @@ verilator --lint-only -Wall --top-module mac16 codebase/lab10/rtl/mac16.v | tee 
 bash scripts/sim.sh lab10
 
 cd build/lab10
-yosys -ql schematic.log -p 'read_verilog ../../codebase/lab10/rtl/mac16.v; hierarchy -top mac16; proc; opt; show -format svg -prefix rtl'
+yosys -ql schematic.log -p 'read_verilog -sv ../../codebase/lab10/rtl/mac16.v; hierarchy -top mac16; proc; opt; show -format svg -prefix rtl'
 # ABC uses the TT library. Buffer input loads and size for 260 ps of combinational
 # delay to leave room for register delays, uncertainty and SS slowdown.
 yosys -l synth.log -p "
     read_verilog -sv ../../codebase/lab10/rtl/mac16.v
     hierarchy -check -top $DESIGN
     synth -flatten -top $DESIGN -noabc
+    clockgate -pos $icg E:CK:Q -tie_lo TE -min_net_size 4
     dfflibmap -liberty $CORE_LIB
     abc -D 450 -liberty $CORE_LIB -script +strash;ifraig;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-D,450;&put;buffer,-p,-S,30;upsize,-D,260;stime
     clean
@@ -42,7 +46,8 @@ bash ../../scripts/close.sh "$sta" | tee closure.log || status=$?
 # Exit 3 denotes measured timing violations. Keep collecting functional and power evidence.
 if (( status != 0 && status != 3 )); then exit "$status"; fi
 yosys -q -p "read_liberty -ignore_miss_func $CORE_LIB; write_verilog -noattr cells.v"
-iverilog -g2012 -DGATE -s tb -o gate cells.v closed.v ../../codebase/lab10/tb/tb.sv
+iverilog -g2012 -DGATE -DICG_CELL="$icg" -s tb -o gate cells.v closed.v \
+    ../../codebase/lab10/tb/icg.v ../../codebase/lab10/tb/tb.sv
 vvp gate | tee gate.log
 test "$(grep -c '^Simulation Passed$' gate.log)" = 6
 
@@ -59,4 +64,8 @@ for scenario in 0 1 2; do
     printf '%s\t%s\t%s\t%s\n' "$scenario" "$BEGIN_PS" "$END_PS" "$total" >> power.tsv
 done
 cat power.tsv
+awk 'NR > 1 && $4 > 2000 {
+    print "Case " $1 " exceeds 2000 uW: " $4 " uW" > "/dev/stderr"
+    failed=1
+} END {exit failed}' power.tsv || status=3
 exit "$status"

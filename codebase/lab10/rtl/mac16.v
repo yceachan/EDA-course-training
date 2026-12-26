@@ -53,7 +53,8 @@ module mac16(
     reg [23:0] fifo [0:1];
     reg        rd, wr;
     reg  [1:0] used;
-    reg [22:0] tx;
+    reg [6:0] tx;
+    reg [15:0] tail;
     reg  [4:0] left;
     reg        busy;
 
@@ -101,7 +102,8 @@ module mac16(
             rd          <= 1'b0;
             wr          <= 1'b0;
             used        <= 2'd0;
-            tx          <= 23'd0;
+            tx          <= 7'd0;
+            tail        <= 16'd0;
             left        <= 5'd0;
             busy        <= 1'b0;
             sum_out     <= 1'b0;
@@ -126,15 +128,17 @@ module mac16(
                 a_reg   <= last_bit ? 15'd0 : {a_reg[13:0], inA};
                 b_reg   <= last_bit ? 15'd0 : {b_reg[13:0], inB};
             end
-            cross_a    <= {inA ? b_reg : 15'd0, inA & inB};
-            cross_b    <= inB ? a_reg : 15'd0;
+            if (in_ready) begin
+                cross_a <= {inA ? b_reg : 15'd0, inA & inB};
+                cross_b <= inB ? a_reg : 15'd0;
+            end
             valid      <= in_ready;
             first_bit  <= mode_chg_pin || (bits_in == 0);
             group_done <= last_bit;
 
             // The first product is just a*b, even when changing mode mid-word.
             // Keep the first-bit select after the two compressors.
-            if (valid) begin
+            if (valid && !group_done) begin
                 ps <= first_bit ? {29'd0, cross_a[0]} : ps_next[29:0];
                 pc <= first_bit ? 30'd0 : pc_next[29:0];
             end
@@ -147,22 +151,27 @@ module mac16(
                 acc_seg   <= seg_id;
                 cpa_ps    <= ps_next;
                 cpa_pc    <= pc_next;
-            end else begin
+            end else if (|step[7:1]) begin
                 cpa_ps <= {4'd0, cpa_ps[31:4]};
                 cpa_pc <= {4'd0, cpa_pc[31:4]};
             end
             cpa_c <= !group_done && cpa_nib[4];
-            p_nib <= cpa_nib[3:0];
+            if (|step[8:1]) p_nib <= cpa_nib[3:0];
 
             // CPA runs on steps 1..8, accumulation on 2..9. By step 10
             // eight shifts have replaced every nibble of product and total.
             if (step[1])
                 acc_h_shift <= acc_first ? 35'd0 : history;
-            else
+            else if (|step[9:2])
                 acc_h_shift <= {4'd0, acc_h_shift[34:4]};
             acc_c   <= !step[1] && acc_nib[4];
-            product <= {p_nib, product[31:4]};
-            total   <= {acc_nib[3:0], total[31:4]};
+            // Two successive nibbles per byte, then stop clocking the byte.
+            for (integer i = 0; i < 4; i = i + 1) begin
+                if (|step[2*i+2+:2]) begin
+                    product[8*i+:8] <= {p_nib, product[8*i+4+:4]};
+                    total[8*i+:8]   <= {acc_nib[3:0], total[8*i+4+:4]};
+                end
+            end
 
             if (push) begin
                 history  <= acc_mode ? {acc_top3, total} : {3'd0, product};
@@ -185,10 +194,15 @@ module mac16(
             busy <= pop || (busy && left != 5'd1);
             if (pop) begin
                 rd            <= ~rd;
-                {sum_out, tx} <= fifo[rd];
+                {sum_out, tx, tail} <= fifo[rd];
                 left          <= 5'd23;
             end else if (busy) begin
-                {sum_out, tx} <= {tx, 1'b0};
+                if (left == 16 || left == 8) begin
+                    {sum_out, tx} <= tail[15:8];
+                    tail[15:8] <= tail[7:0];
+                end else begin
+                    {sum_out, tx} <= {tx, 1'b0};
+                end
                 left          <= left - 5'd1;
             end else begin
                 sum_out <= 1'b0;

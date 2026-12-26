@@ -11,6 +11,17 @@ if {$::env(LAB) eq "lab08"} {
     report_checks -from [all_registers -output_pins] -fall_to [get_ports SDA] -path_delay max -fields {slew capacitance net input_pins fanout} -digits 5
     report_checks -from [get_ports SDA] -to [all_registers -data_pins] -path_delay max -fields {slew capacitance net input_pins fanout} -digits 5
 }
+if {$::env(LAB) eq "lab10" && $::env(NETLIST) eq "closed.v"} {
+    set gates [get_cells -filter "ref_name =~ CKGTX4_*" *]
+    set count [llength $gates]
+    if {!$count} { error "No MAC16 clock gates found" }
+    set enables [get_pins -of_objects $gates -filter "name == E"]
+    foreach delay {min max} {
+        set paths [find_timing_paths -to $enables -path_delay $delay -group_path_count $count -endpoint_path_count 1]
+        if {[llength $paths] != $count} { error "Missing MAC16 clock gating $delay checks" }
+        report_checks -to $enables -path_delay $delay -group_path_count $count -format end -no_line_splits -digits 5
+    }
+}
 report_check_types -digits 5 -max_slew -max_capacitance -max_fanout -violators
 if {$::env(LAB) eq "lab08"} {
     # Check Liberty and the external limits above before applying the course
