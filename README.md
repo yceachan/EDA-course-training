@@ -24,6 +24,8 @@
 **专题索引（`docs/`）**
 
 - [数字前端实验工作流](docs/frontend-workflow.md) — 04～07 验证平台、标准单元映射、覆盖率与 OpenSTA 流程
+- [EDA 前端基础与工程基本素养](docs/EDA-basic/README.md) — 时钟与 Slew/IO 边界、多工艺角与 MCP 边界、低功耗 PPA 权衡及 RTL/验证素养
+- [十题开源设计分享](docs/courses-design/README.md) — 按 FPGA 视频链路、经典 RTL、55 nm ASIC 收敛与 1 GHz 低功耗 MAC16 四条主线拆解设计
 - [串行 MAC16 赛题工程难度与 55 nm 高频收敛分析](docs/serial-MAC16-Analysis.md) — 1 GHz 时序、300 µW 功耗、工艺与工具边界深度研究
 - [从 FPGA 到 ASIC 的静态时序分析](docs/asic-timing.md) — 工艺库、负载电容、开漏引脚与时序收敛原理
 - [十题验收记录（Issue 001）](.issues/closed/001-feat-course-labs/todo.md) — [目标与关单条件](.issues/closed/001-feat-course-labs/issue.md)
@@ -36,7 +38,10 @@
   - **吞吐差与切换冲突**：16 拍进、24 拍出，需用同步 FIFO 吸收峰值排队，并处理 `mode` 切换“清空状态”与“六组全收齐”之间的规格冲突；
   - **300 µW 功耗墙**：1 GHz 下单拍能耗上限仅 0.3 pJ，时序单元与时钟翻转本身即占大头。课程版通过有效拍门控和按字节搬运数据降低功耗，按[课程预算](docs/courses/10-mac16.md#本项目验收范围)验收。
 
-[RTL](codebase/lab10/rtl/mac16.v) 将交叉部分积寄存后送入在线乘法器，后端逐拍处理 4 位，收齐后第 11 拍提交。见[切换语义、测试场景与复现方法](docs/courses/10-mac16.md)、[关键路径分析](docs/serial-MAC16-Analysis.md#32-控制与数据路径解耦)和[三角验收记录](.issues/closed/001-feat-course-labs/todo.md#lab10-签核记录)。
+- My Design ：
+  - 1G Hz 时序收敛
+  - 2 mW 功耗
+  - 流水线CSA、4bit进位加法链、自动时钟门控优化功耗； see [04-mac16-1ghz-low-power-design.md](docs/courses-design/04-mac16-1ghz-low-power-design.md)
 
 ```bash
 bash codebase/lab10/run.sh
