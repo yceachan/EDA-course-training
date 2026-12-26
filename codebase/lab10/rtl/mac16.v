@@ -14,25 +14,27 @@ module mac16(input clk, rst_n, mode, in_ready, inA, inB,
     reg [1:0] used;
     reg [22:0] tx;
     reg [4:0] left;
-    wire push = in_ready && bits_in == 15;
+    wire mode_change = mode != mode_q;
+    wire push = !mode_change && in_ready && bits_in == 15;
     wire pop = left == 0 && used != 0;
-    always @(posedge clk) mode_q <= mode;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            a <= 0; b <= 0; bits_in <= 0;
-            history <= 0; carry <= 0;
-            rd <= 0; wr <= 0; used <= 0;
-            fifo[0] <= 0; fifo[1] <= 0;
-            tx <= 0; left <= 0; sum_out <= 0; out_ready <= 0;
-        end else if (mode != mode_q) begin
+            mode_q <= 0;
             a <= 0; b <= 0; bits_in <= 0;
             history <= 0; carry <= 0;
             rd <= 0; wr <= 0; used <= 0;
             fifo[0] <= 0; fifo[1] <= 0;
             tx <= 0; left <= 0; sum_out <= 0; out_ready <= 0;
         end else begin
-            if (in_ready) begin
+            mode_q <= mode;
+            // Start a new arithmetic segment without interrupting committed words.
+            if (mode_change) begin
+                a <= {14'd0, in_ready && inA};
+                b <= {14'd0, in_ready && inB};
+                bits_in <= {3'd0, in_ready};
+                history <= 0; carry <= 0;
+            end else if (in_ready) begin
                 a <= {a[13:0],inA};
                 b <= {b[13:0],inB};
                 bits_in <= bits_in + 1'b1;

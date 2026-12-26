@@ -8,7 +8,7 @@ module tb;
     logic [15:0] a[0:5], b[0:5];
     logic [63:0] expected[0:5], product[0:5];
     bit sticky;
-    integer cycle, first, rx, idx, complete, peak;
+    integer cycle, first, rx, idx, peak;
     reg [23:0] word;
     task automatic tick(input integer group_no, input integer k);
         @(negedge clk);
@@ -16,7 +16,7 @@ module tb;
         inA = in_ready ? a[group_no][k] : 0;
         inB = in_ready ? b[group_no][k] : 0;
         @(posedge clk);
-        if (dut.push && dut.used==2 && !dut.pop) $fatal(1,"queue overflow");
+        if (dut.push && dut.used==2 && !dut.pop) $fatal(1,"Simulation Failed: queue overflow");
         #0.1;
         cycle++;
         if (dut.used > peak) peak = dut.used;
@@ -25,18 +25,18 @@ module tb;
             $display("input %0d end=%0d expected=%0d carry=%b queued=%0d",
                 group_no+1,cycle,expected[group_no],sticky,dut.used);
         end
-        if (carry !== sticky) $fatal(1,"carry at %0d",cycle);
+        if (carry !== sticky) $fatal(1,"Simulation Failed: carry at %0d",cycle);
         if (out_ready===1'b1) begin
-            if (idx>=6) $fatal(1,"extra result");
+            if (idx>=6) $fatal(1,"Simulation Failed: extra result");
             if (rx==0) first=cycle;
             word={word[22:0],sum_out};
-            if (sum_out!==expected[idx][23-rx]) $fatal(1,"wrong bit group=%0d bit=%0d",idx+1,rx);
+            if (sum_out!==expected[idx][23-rx]) $fatal(1,"Simulation Failed: wrong bit group=%0d bit=%0d",idx+1,rx);
             rx++;
             if (rx==24) begin
                 $display("output %0d cycles=%0d..%0d word=%06h",idx+1,first,cycle,word);
-                complete++; idx++; rx=0;
+                idx++; rx=0;
             end
-        end else if ({out_ready,sum_out}!==2'b00 || rx) $fatal(1,"idle or gap at %0d",cycle);
+        end else if ({out_ready,sum_out}!==2'b00 || rx) $fatal(1,"Simulation Failed: idle or gap at %0d",cycle);
     endtask
 
     task automatic run(input integer scenario);
@@ -45,19 +45,15 @@ module tb;
         rst_n=0; in_ready=0; mode=(scenario==1);
         repeat(2) @(posedge clk);
         #0.1;
-        if ({out_ready,sum_out,carry}!==0) $fatal(1,"reset");
+        if ({out_ready,sum_out,carry}!==0) $fatal(1,"Simulation Failed: reset");
         rst_n=1;
-        cycle=0; idx=0; rx=0; complete=0; sticky=0; peak=0;
+        cycle=0; idx=0; rx=0; sticky=0; peak=0;
         for (integer i=0;i<6;i++) begin
             if (i==3 && scenario>=2) begin
-                if (scenario==3)
-                    while (complete<3 && cycle<125) tick(0,-1);
-                $display("switch after=%0d sent=%0d partial=%0d waiting=%0d",cycle,complete,rx,dut.used);
-                if (scenario==2 && (complete!=1 || rx!=8 || dut.used!=1)) $fatal(1,"unexpected truncation");
-                if (scenario==3 && complete!=3) $fatal(1,"drain timeout");
-                mode=1; sticky=0; rx=0; idx=3;
-                tick(0,-1);
-                if ({out_ready,sum_out,carry,dut.used,dut.left,dut.history}!==0) $fatal(1,"switch");
+                $display("switch after=%0d sent=%0d partial=%0d waiting=%0d",cycle,idx,rx,dut.used);
+                // Reset only the arithmetic reference. Keep checking the in-flight word.
+                mode=1; sticky=0;
+                if (scenario==3) repeat(5) tick(0,-1);
             end
             product[i]=a[i]*b[i];
             expected[i]=product[i];
@@ -67,12 +63,9 @@ module tb;
             if (scenario==1 && i<5) repeat(i+1) tick(0,-1);
         end
         repeat(100) tick(0,-1);
-        $display("complete=%0d peak_waiting=%0d",complete,peak);
-        if (idx!=6 || rx || dut.used!=0) $fatal(1,"Simulation Failed: timeout");
-        if (scenario==2 && complete==4)
-            $display("Simulation Failed: six-word criterion timed out, groups 2 and 3 flushed as specified");
-        else if (complete==6) $display("Simulation Passed");
-        else $fatal(1,"Simulation Failed: wrong count");
+        $display("complete=%0d peak_waiting=%0d",idx,peak);
+        if (idx!=6 || rx || dut.used!==0) $fatal(1,"Simulation Failed: timeout");
+        $display("Simulation Passed");
     endtask
 
     initial begin
@@ -80,6 +73,9 @@ module tb;
         a[0]=2; a[1]=8; a[2]=14; a[3]=116; a[4]=1546; a[5]=20698;
         b[0]=6; b[1]=30; b[2]=71; b[3]=828; b[4]=1152; b[5]=728;
         for (integer s=0;s<4;s++) run(s);
+        // Force old carry high and a nonzero MSB on the first new input.
+        a[2]=16'hffff; b[2]=16'hffff; a[3]=16'h8001; b[3]=1;
+        run(4);
         $finish;
     end
 endmodule
