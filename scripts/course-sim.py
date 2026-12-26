@@ -38,6 +38,15 @@ with ZipFile(next(Path('materials/In-Practice/lab').glob('VCS*.zip'))) as outer:
                     # Trace injected conditions separately from the built-in checks.
                     data=re.sub(rb'(`include "../tb/testcase/(fsm_err_\d_test).tc")',
                                 rb'\1\n $display("\2 after release state=%b next=%b", i2c_slave_inst.i2c_protocol_inst.state, i2c_slave_inst.i2c_protocol_inst.next_state);',data)
+                    # The chip shares one open-drain wire. Release the master before each ACK.
+                    chip=re.sub(rb'i2c_slave i2c_slave_inst\(.*?\);', b"""
+   tri1 SDA;
+   assign SDA = sda ? 1'bz : 1'b0;
+   assign sda_out = SDA;
+   i2c_chip chip(.clk(clk), .rst_n(rst_n), .scl(scl), .SDA(SDA));""", data, count=1, flags=re.S)
+                    chip=re.sub(rb'(end\s+scl = 0;)(\s+#100;\s+scl = 1;\s+#100;\s+if\(!sda_out)',rb"\1 sda = 1;\2",chip)
+                    chip=chip.replace(b'$display("%t :NACK receive",$time);',b'$fatal(1,"missing ACK");')
+                    (out.parent/'chip_tb.v').write_bytes(chip)
                 if x.endswith('/SIM.v'):
                     # Flattened netlist has fixed widths, no parameter overrides.
                     gate=re.sub(rb'\bTWO_STAGE_CPU\s*#\(.*?\) DUT',b'TWO_STAGE_CPU DUT',data,flags=re.S)

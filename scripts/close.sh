@@ -15,15 +15,13 @@ analyze() {
     if grep -E '^(Error|Warning):' "$1.rpt"; then exit 1; fi
 }
 analyze mapped
-if [[ $LAB == lab08 ]]; then
-    SLOW_INPUT=1 PAD_LOAD=1 NETLIST=mapped.v "$sta" -no_init -exit ../../scripts/timing.tcl >io-20pf.rpt 2>&1
-    grep -m 1 'slack (VIOLATED)' io-20pf.rpt
-fi
-yosys -q -p "read_liberty -lib ../nangate.lib; read_verilog mapped.v; hierarchy -top $DESIGN; write_json base.json"
+yosys -q -p "read_liberty -lib $CORE_LIB; ${IO_LIB:+read_liberty -lib $IO_LIB;} read_verilog mapped.v; hierarchy -top $DESIGN; write_json base.json"
 previous=base
-for stage in tree hold1 hold2 hold3; do
+stages=(tree)
+if [[ $LAB == lab09 ]]; then stages+=(hold1 hold2 hold3); fi
+for stage in "${stages[@]}"; do
     python3 ../../scripts/buffer.py "$stage" "$previous.json" "$previous.rpt"
-    yosys -Q -l "$stage.log" -q -p "read_json $stage.json; check -mapped -assert; stat -liberty ../nangate.lib; write_verilog -simple-lhs -noattr -noexpr -nohex -nodec $stage.v"
+    yosys -Q -l "$stage.log" -q -p "read_json $stage.json; check -mapped -assert; stat -liberty $CORE_LIB ${IO_LIB:+-liberty $IO_LIB}; write_verilog -simple-lhs -noattr -noexpr -nohex -nodec $stage.v"
     analyze "$stage"
     previous=$stage
     if ! grep -q 'slack (VIOLATED)' "$stage.rpt"; then break; fi
@@ -32,6 +30,3 @@ if grep 'VIOLATED' "$previous.rpt"; then exit 1; fi
 cp "$previous.v" closed.v
 cp "$previous.rpt" sta.rpt
 cp "$previous.log" closed.log
-if [[ $LAB == lab08 ]]; then
-    SLOW_INPUT=1 NETLIST=closed.v "$sta" -no_init -exit ../../scripts/timing.tcl >slow-input.rpt 2>&1
-fi

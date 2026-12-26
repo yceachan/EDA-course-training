@@ -15,7 +15,7 @@
 | 05 | [连续四点序列检测](docs/05-sequence.md) | `SEQ_DETECTOR` | 有效采样、回绕和重叠窗口 |
 | 06 | [同步 FIFO](docs/06-fifo.md) | `FIFO` | 并发读写、队列边界与存储映射 |
 | 07 | [APB 定时中断](docs/07-apb.md) | `APB_BUS` | 总线访问、寄存器与中断优先级 |
-| 08 | [I²C 寄存器从机](docs/08-i2c.md) | `i2c_slave` | 原工程用例、故障注入与覆盖率 |
+| 08 | [I²C 寄存器从机](docs/08-i2c.md) | `i2c_slave` → `i2c_chip` | 故障注入、覆盖率与 20 pF 开漏 IO |
 | 09 | [两级流水 CPU](docs/09-cpu.md) | `TWO_STAGE_CPU` | 课程参考模型、运算回写和 READ 回访 |
 | 10 | [串行 MAC16](docs/10-mac16.md) | `mac16` | 吞吐、位宽和单元面积 |
 
@@ -70,7 +70,9 @@ mkdir -p build/lab01
 
 ### Yosys 标准单元映射
 
-首次运行 [下载脚本](scripts/fetch-lib.sh)，从 [OpenROAD Flow Scripts 的固定版本](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/tree/f18d8364c46bb0ae678444d3eb4195a6b0f81ba2/flow/platforms/nangate45/lib) 获取 Nangate45 typical Liberty（1.1 V、25 °C），校验 SHA-256 后保存为 `build/nangate.lib`。
+08 使用 SKY130 HD 和 GPIOv2。[实验入口](scripts/vcs-lab.sh)调用[下载脚本](scripts/fetch-sky130.sh)获取配套 Liberty 和 IO 功能模型，按 SHA-256 校验并保存到 `build/sky130/`。接口和时序结果见 [I²C 任务书](docs/08-i2c.md#20-pf-开漏接口)。
+
+04～07、09 和 10 首次运行 [下载脚本](scripts/fetch-lib.sh)，从 [OpenROAD Flow Scripts 的固定版本](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/tree/f18d8364c46bb0ae678444d3eb4195a6b0f81ba2/flow/platforms/nangate45/lib) 获取 Nangate45 typical Liberty（1.1 V、25 °C），校验 SHA-256 后保存为 `build/nangate.lib`。
 
 ```bash
 bash scripts/fetch-lib.sh

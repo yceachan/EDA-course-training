@@ -8,6 +8,7 @@ import re
 import sys
 
 top = os.environ['DESIGN']
+sky = top == 'i2c_chip'
 stage = sys.argv[1]
 design = json.loads(Path(sys.argv[2]).read_text())
 module = design['modules'][top]
@@ -23,10 +24,12 @@ def buffer(src, size=1):
     dst = next_bit
     next_bit += 1
     added += 1
+    output = 'X' if sky else 'Z'
     cells[f'{stage}_buf_{added}'] = {
-        'type': f'BUF_X{size}', 'parameters': {}, 'attributes': {}, 'hide_name': 0,
-        'port_directions': {'A': 'input', 'Z': 'output'},
-        'connections': {'A': [src], 'Z': [dst]}}
+        'type': f'sky130_fd_sc_hd__buf_{size}' if sky else f'BUF_X{size}',
+        'parameters': {}, 'attributes': {}, 'hide_name': 0,
+        'port_directions': {'A': 'input', output: 'output'},
+        'connections': {'A': [src], output: [dst]}}
     return dst
 
 
@@ -45,7 +48,9 @@ if stage == 'tree':
     sinks = defaultdict(list)
     for c in cells.values():
         for name, pin in c['connections'].items():
-            if c['port_directions'][name] == 'input' and isinstance(pin[0], int):
+            if name == 'CLK' and sky:  # Keep the ideal clock network intact.
+                continue
+            if c['port_directions'][name] == 'input' and len(pin) == 1 and isinstance(pin[0], int):
                 sinks[pin[0]].append(pin)
     inputs = {b: name for name, port in module['ports'].items()
               if port['direction'] == 'input' for b in port['bits']}
@@ -56,16 +61,9 @@ if stage == 'tree':
         src = bit
         if name:
             # Delay reset release once, upstream of the reset distribution tree.
-            for _ in range({'rst_n': 17, 'RST_B': 7}.get(name, 1)):
+            for _ in range(7 if name == 'RST_B' else 1):
                 src = buffer(src)
         distribute(src, pins)
-    if top == 'i2c_slave':
-        # Keep internal feedback on the original net. Delay only the output branch.
-        for name, port in module['ports'].items():
-            if port['direction'] == 'output':
-                for _ in range(7):
-                    port['bits'][0] = buffer(port['bits'][0])
-                module['netnames'][name]['bits'] = port['bits']
 else:
     report = Path(sys.argv[3]).read_text()
     # Use only endpoint rows of the min-delay table, not transition violations.
