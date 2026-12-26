@@ -1,0 +1,7 @@
+create_clock -name SYSCLK -period 40 [get_ports SYSCLK]
+set_input_delay -clock SYSCLK -max 1.5 [get_ports {PSEL PENABLE PWRITE RST_B}]
+set_input_delay -clock SYSCLK -max 2.5 [get_ports {PWDATA*}]
+set_input_delay -clock SYSCLK -max 3 [get_ports {PADDR*}]
+set_output_delay -clock SYSCLK -max 2 [get_ports {INT_B}]
+set_output_delay -clock SYSCLK -max 2.5 [get_ports {PRDATA*}]
+set_load 0.003 [all_outputs]

@@ -1,0 +1,7 @@
+create_clock -name SYSCLK -period 50 [get_ports SYSCLK]
+set_input_delay -clock SYSCLK -max 1.5 [get_ports {IN_VALID RST_B}]
+set_input_delay -clock SYSCLK -max 2.5 [get_ports {MODE*}]
+set_input_delay -clock SYSCLK -max 3 [get_ports {DATA_IN*}]
+set_output_delay -clock SYSCLK -max 2 [get_ports {OUT_VALID}]
+set_output_delay -clock SYSCLK -max 2.5 [get_ports {DATA_OUT*}]
+set_load 0.003 [all_outputs]
